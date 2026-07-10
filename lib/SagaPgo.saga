@@ -41,6 +41,7 @@ pub type QueryError =
   | UnexpectedResultType (expected: String)
   | QueryTimeout
   | ConnectionUnavailable
+  | NestedTransaction
   deriving (Debug)
 
 # --- Query result ---

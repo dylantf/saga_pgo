@@ -40,6 +40,10 @@ The callback can return any `Result a e`. The handler reads that result and:
 Failures that happen before the body starts, such as failing to begin the
 transaction, return `Err (TransactionFailed query_error)`.
 
+Starting another transaction while one is active returns
+`Err (TransactionFailed NestedTransaction)`. The outer transaction connection is
+left untouched. Savepoint-based nesting is not currently supported.
+
 Use `rollback! e` for a scoped early exit from the transaction body:
 
 ```saga

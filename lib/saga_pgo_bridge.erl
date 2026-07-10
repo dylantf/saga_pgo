@@ -119,29 +119,34 @@ skip_digits(B) -> {ok, B}.
 %% automatically use it. The {Ref, Conn} pair is wrapped in a TxHandle so saga
 %% can pass it back to commit_tx / rollback_tx.
 begin_tx({sagapgo_Connection, Pool}) ->
-    try
-        case pgo:checkout(Pool, []) of
-            {ok, Ref, Conn} ->
-                case pgo_handler:extended_query(Conn, "BEGIN", [], #{queue_time => undefined}) of
-                    #{command := 'begin'} ->
-                        put(pgo_transaction_connection, Conn),
-                        {ok, {sagapgo_TxHandle, {Ref, Conn}}};
-                    Other ->
-                        pgo:checkin(Ref, Conn),
-                        {error, {sagapgo_PostgresqlError,
-                                 <<"begin failed">>,
-                                 <<"unknown">>,
-                                 format_term(Other)}}
-                end;
-            {error, CheckoutErr} ->
-                {error, convert_error(CheckoutErr)}
-        end
-    catch
-        Type:Reason ->
-            {error, {sagapgo_PostgresqlError,
-                     atom_to_binary(Type, utf8),
-                     <<"caught">>,
-                     format_term(Reason)}}
+    case get(pgo_transaction_connection) of
+        undefined ->
+            try
+                case pgo:checkout(Pool, []) of
+                    {ok, Ref, Conn} ->
+                        case pgo_handler:extended_query(Conn, "BEGIN", [], #{queue_time => undefined}) of
+                            #{command := 'begin'} ->
+                                put(pgo_transaction_connection, Conn),
+                                {ok, {sagapgo_TxHandle, {Ref, Conn}}};
+                            Other ->
+                                pgo:checkin(Ref, Conn),
+                                {error, {sagapgo_PostgresqlError,
+                                         <<"begin failed">>,
+                                         <<"unknown">>,
+                                         format_term(Other)}}
+                        end;
+                    {error, CheckoutErr} ->
+                        {error, convert_error(CheckoutErr)}
+                end
+            catch
+                Type:Reason ->
+                    {error, {sagapgo_PostgresqlError,
+                             atom_to_binary(Type, utf8),
+                             <<"caught">>,
+                             format_term(Reason)}}
+            end;
+        _ ->
+            {error, {sagapgo_NestedTransaction}}
     end.
 
 %% commit_tx and rollback_tx are total — they swallow any cleanup-time errors
