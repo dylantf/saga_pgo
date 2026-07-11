@@ -31,6 +31,9 @@ main () = {
 } with {pg, console}
 ```
 
+`default_config "mydb"` uses `"mydb"` as both the database and pool name.
+Override `pool_name` when creating multiple pools for the same database.
+
 See [`src/Main.saga`](src/Main.saga) for a fuller walkthrough.
 
 ## Docs

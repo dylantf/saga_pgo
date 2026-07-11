@@ -1,0 +1,21 @@
+module ConfigTest
+
+import Std.Test (Testing, describe, test, assert_eq)
+import SagaPgo (default_config)
+
+pub fun tests : Unit -> Unit needs {Testing}
+tests () = {
+  describe "Config" (fun () -> {
+    test "defaults the pool name to the database" (fun () -> {
+      let config = default_config "app_db"
+      assert_eq config.pool_name "app_db"
+      assert_eq config.database "app_db"
+    })
+
+    test "allows a distinct pool name for the same database" (fun () -> {
+      let config = { default_config "app_db" | pool_name: "app_db_replica" }
+      assert_eq config.pool_name "app_db_replica"
+      assert_eq config.database "app_db"
+    })
+  })
+}

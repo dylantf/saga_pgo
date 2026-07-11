@@ -35,9 +35,30 @@ let conn = connect config
 
 `connect` starts a `pgo` pool and gives you back a `Connection`
 handle. The handle is what you pass to every query, execute, and
-transaction call. Multiple `connect` calls give you multiple
-independent pools — handy for a read replica plus primary, or
-sharding.
+transaction call. By default, the pool name is the database name.
+
+Each concurrently running pool needs a distinct `pool_name`. This lets a primary
+and replica target the same PostgreSQL database without colliding:
+
+```saga
+let primary_config =
+  { default_config "mydb" |
+    pool_name: "mydb_primary",
+    host: "primary.internal",
+  }
+
+let replica_config =
+  { default_config "mydb" |
+    pool_name: "mydb_replica",
+    host: "replica.internal",
+  }
+
+let primary = connect primary_config
+let replica = connect replica_config
+```
+
+Pool names become registered Erlang atoms. Treat them as a bounded set of names
+from application configuration; do not generate an unbounded name per request.
 
 ## Handlers
 

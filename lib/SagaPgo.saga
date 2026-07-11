@@ -7,6 +7,7 @@ import SagaPgo.Types (Value)
 # --- Connection config ---
 
 pub record Config {
+  pool_name: String,
   host: String,
   port: Int,
   database: String,
@@ -16,11 +17,15 @@ pub record Config {
   ssl: Bool,
 }
 
+#@ Build a localhost configuration for `database`. The pool name defaults to the
+#@ database name; override `pool_name` when another live pool targets the same
+#@ database.
 pub fun default_config : String -> Config
-default_config name = Config {
+default_config database = Config {
+  pool_name: database,
   host: "localhost",
   port: 5432,
-  database: name,
+  database: database,
   user: "postgres",
   password: "",
   pool_size: 10,
@@ -254,8 +259,8 @@ execute conn qb = {
 # --- Handlers ---
 
 #@ Start a connection pool and return a `Connection` handle. Pass this to
-#@ `query`, `execute`, and `transaction`. Multiple calls to `connect` give
-#@ you multiple independent pools.
+#@ `query`, `execute`, and `transaction`. Each live pool must have a distinct
+#@ `Config.pool_name`, including pools that target the same database.
 pub fun connect : Config -> Connection
 connect config = start_pool config
 

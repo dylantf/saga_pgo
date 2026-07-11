@@ -15,11 +15,11 @@ coerce(Value) ->
 make_null() ->
     null.
 
-start_pool({sagapgo_Config, Host, Port, Database, User, Password, PoolSize, Ssl}) ->
+start_pool({sagapgo_Config, PoolName, Host, Port, Database, User, Password, PoolSize, Ssl}) ->
     application:set_env(pg_types, timestamp_config, integer_system_time_microseconds),
     application:set_env(pg_types, uuid_format, string),
     application:ensure_all_started(pgo),
-    PoolName = binary_to_atom(Database, utf8),
+    PoolAtom = binary_to_atom(PoolName, utf8),
     Options = #{
         host => binary_to_list(Host),
         port => Port,
@@ -29,9 +29,9 @@ start_pool({sagapgo_Config, Host, Port, Database, User, Password, PoolSize, Ssl}
         pool_size => PoolSize,
         ssl => Ssl =:= true
     },
-    case pgo_pool:start_link(PoolName, Options) of
+    case pgo_pool:start_link(PoolAtom, Options) of
         {ok, _Pid} ->
-            {sagapgo_Connection, PoolName};
+            {sagapgo_Connection, PoolAtom};
         {error, Reason} ->
             erlang:error({pgo_start_failed, Reason})
     end.
