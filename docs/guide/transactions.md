@@ -72,6 +72,16 @@ own effect-using code inside the transaction. The only thing the
 transaction wraps is the database lifecycle — everything else
 composes normally.
 
+The callback may also perform effects handled outside the transaction:
+its type is `Unit -> Result a e needs {Postgres, Rollback e, ..r}`, and
+`transaction` needs whatever `..r` stands for. A logger installed around
+the `transaction` call, for example, can be used from the body.
+
+If a handler outside the transaction ends the body without resuming it
+(an early exit such as a `Fail` handler), or the body panics, the
+transaction is rolled back and its connection returned to the pool before
+that handler goes on. Nothing is left checked out.
+
 ## A caveat: escaping continuations
 
 Multi-shot continuations whose captured slice escapes the callback

@@ -77,8 +77,9 @@ pub effect Postgres {
 #@ are not supported and will run their re-invocations outside any transaction.
 pub effect Transaction {
   fun transaction : Connection
-    -> (Unit -> Result a e needs {Postgres, Rollback e})
+    -> (Unit -> Result a e needs {Postgres, Rollback e, ..r})
     -> Result a (TransactionError e)
+    needs {..r}
 }
 
 #@ Scoped early-exit effect for transactions. `rollback! err` aborts the current
@@ -115,9 +116,9 @@ query conn sql params = raw_execute! conn sql params
 #@ hood, so don't let captured continuations from inside the callback escape
 #@ the boundary — re-invoking them later will run outside any transaction.
 pub fun transaction : Connection
-  -> (Unit -> Result a e needs {Postgres, Rollback e})
+  -> (Unit -> Result a e needs {Postgres, Rollback e, ..r})
   -> Result a (TransactionError e)
-  needs {Transaction}
+  needs {Transaction, ..r}
 transaction conn f = transaction! conn f
 
 # --- Query builder ---
@@ -273,6 +274,22 @@ pub handler pg for Postgres {
   }
 }
 
+# Ends a transaction the body left without finishing it. The callback may
+# perform effects handled outside the transaction (`..r`); a handler there
+# that does not resume (an abort) or a panic leaves the body before commit
+# or rollback. Everything after `guard_tx!` is the `finally` region, so the
+# transaction is rolled back and its connection released. Commit and rollback
+# clear the transaction first, so after them the cleanup does nothing.
+effect TxGuard {
+  fun guard_tx : TxHandle -> Unit
+}
+
+handler tx_guard for TxGuard {
+  guard_tx handle = resume () finally {
+    bridge_abandon_tx handle
+  }
+}
+
 #@ The real Transaction handler. Drives the lifecycle from saga (we can't
 #@ pass an effectful saga lambda to `pgo:transaction` because the lambda
 #@ compiles to a CPS closure Erlang can't invoke). The bridge primitives
@@ -283,30 +300,35 @@ pub handler pg_transaction for Transaction needs {Postgres} {
     case bridge_begin_tx conn {
       Err e -> resume Err (TransactionFailed e)
       Ok handle -> {
-        let outcome = (fun () -> case f () {
-          Ok value -> TxOk value
-          Err err -> TxErr err
-        }) () with {
-          rollback err = {
-            let _ = bridge_rollback_tx handle
-            TxRolledBack err
+        let result = {
+          guard_tx! handle
+          let outcome = (fun () -> case f () {
+            Ok value -> TxOk value
+            Err err -> TxErr err
+          }) () with {
+            rollback err = {
+              let _ = bridge_rollback_tx handle
+              TxRolledBack err
+            }
           }
-        }
-        case outcome {
-          TxOk value -> {
-            let _ = bridge_commit_tx handle
-            resume Ok value
+          case outcome {
+            TxOk value -> {
+              let _ = bridge_commit_tx handle
+              Ok value
+            }
+            TxErr err -> {
+              let _ = bridge_rollback_tx handle
+              Err (RolledBack err)
+            }
+            TxRolledBack err -> Err (RolledBack err)
           }
-          TxErr err -> {
-            let _ = bridge_rollback_tx handle
-            resume Err (RolledBack err)
-          }
-          TxRolledBack err -> resume Err (RolledBack err)
-        }
+        } with tx_guard
+        resume result
       }
     }
   }
 }
+
 
 # --- FFI (bridge) ---
 
@@ -330,3 +352,6 @@ fun bridge_commit_tx : TxHandle -> Unit
 
 @external("erlang", "saga_pgo_bridge", "rollback_tx")
 fun bridge_rollback_tx : TxHandle -> Unit
+
+@external("erlang", "saga_pgo_bridge", "abandon_tx")
+fun bridge_abandon_tx : TxHandle -> Unit

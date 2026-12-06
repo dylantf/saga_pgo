@@ -1,6 +1,6 @@
 -module(saga_pgo_bridge).
 
--export([start_pool/1, query/3, begin_tx/1, commit_tx/1, rollback_tx/1, coerce/1, make_null/0, decode_naive_datetime/1, encode_naive_datetime/1, encode_date/1, decode_date/1, encode_time/1, decode_time/1, decode_uuid/1, parse_uuid/1]).
+-export([start_pool/1, query/3, begin_tx/1, commit_tx/1, rollback_tx/1, abandon_tx/1, coerce/1, make_null/0, decode_naive_datetime/1, encode_naive_datetime/1, encode_date/1, decode_date/1, encode_time/1, decode_time/1, decode_uuid/1, parse_uuid/1]).
 
 %% Gregorian seconds at the Unix epoch ({{1970,1,1},{0,0,0}}). Used to convert
 %% a UTC calendar datetime to/from system-time microseconds.
@@ -164,6 +164,15 @@ rollback_tx({sagapgo_TxHandle, {Ref, Conn}}) ->
     catch pgo:checkin(Ref, Conn),
     erase(pgo_transaction_connection),
     unit.
+
+%% abandon_tx rolls back a transaction that is still open: the body was left
+%% (an abort or a panic) before commit_tx or rollback_tx ran. Those clear the
+%% process dict entry, so once the transaction has ended this does nothing.
+abandon_tx({sagapgo_TxHandle, {_Ref, Conn}} = Handle) ->
+    case get(pgo_transaction_connection) of
+        Conn -> rollback_tx(Handle);
+        _ -> unit
+    end.
 
 format_term(T) ->
     list_to_binary(io_lib:format("~p", [T])).

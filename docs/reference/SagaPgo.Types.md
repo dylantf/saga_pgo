@@ -86,7 +86,7 @@ Encode a Time as a query parameter for Postgres TIME columns.
 ### maybe_null
 
 ```saga
-fun maybe_null : a -> Value -> Maybe a -> Value
+fun maybe_null : (a -> Value) -> Maybe a -> Value
 ```
 
 Encode an optional value as a query parameter, emitting NULL when the

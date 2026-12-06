@@ -82,7 +82,7 @@ effect Postgres {
 
 ```saga
 effect Transaction {
-  fun transaction : Connection -> Unit -> Result a e needs {Postgres, Rollback e} -> Result a (TransactionError e)
+  fun transaction : Connection -> (Unit -> Result a e needs {Postgres, Rollback e, ..r}) -> Result a (TransactionError e) needs {..r}
 }
 ```
 
@@ -155,7 +155,7 @@ code that wants ergonomics, prefer the builder: `sql "..." |> ... |> execute con
 ### transaction
 
 ```saga
-fun transaction : Connection -> Unit -> Result a e needs {Postgres, Rollback e} -> Result a (TransactionError e) needs {Transaction}
+fun transaction : Connection -> (Unit -> Result a e needs {Postgres, Rollback e, ..r}) -> Result a (TransactionError e) needs {Transaction, ..r}
 ```
 
 Run a callback inside a database transaction. All `Postgres` effects
