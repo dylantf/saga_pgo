@@ -81,8 +81,8 @@ effect Postgres {
 ### Transaction
 
 ```saga
-effect Transaction {
-  fun transaction : Connection -> (Unit -> Result a e needs {Postgres, Rollback e, ..r}) -> Result a (TransactionError e) needs {..r}
+effect Transaction {..r} {
+  fun transaction : Connection -> (Unit -> Result a e needs {Postgres, Rollback e, ..r}) -> Result a (TransactionError e)
 }
 ```
 
@@ -155,7 +155,7 @@ code that wants ergonomics, prefer the builder: `sql "..." |> ... |> execute con
 ### transaction
 
 ```saga
-fun transaction : Connection -> (Unit -> Result a e needs {Postgres, Rollback e, ..r}) -> Result a (TransactionError e) needs {Transaction, ..r}
+fun transaction : Connection -> (Unit -> Result a e needs {Postgres, Rollback e, ..r}) -> Result a (TransactionError e) needs {Transaction {..r}}
 ```
 
 Run a callback inside a database transaction. All `Postgres` effects
@@ -238,3 +238,4 @@ fun connect : Config -> Connection
 Start a connection pool and return a `Connection` handle. Pass this to
 `query`, `execute`, and `transaction`. Each live pool must have a distinct
 `Config.pool_name`, including pools that target the same database.
+
