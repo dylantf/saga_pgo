@@ -75,11 +75,10 @@ pub effect Postgres {
 #@
 #@ Multi-shot continuations whose captured slice escapes the callback boundary
 #@ are not supported and will run their re-invocations outside any transaction.
-pub effect Transaction {
+pub effect Transaction {..r} {
   fun transaction : Connection
     -> (Unit -> Result a e needs {Postgres, Rollback e, ..r})
     -> Result a (TransactionError e)
-    needs {..r}
 }
 
 #@ Scoped early-exit effect for transactions. `rollback! err` aborts the current
@@ -118,7 +117,7 @@ query conn sql params = raw_execute! conn sql params
 pub fun transaction : Connection
   -> (Unit -> Result a e needs {Postgres, Rollback e, ..r})
   -> Result a (TransactionError e)
-  needs {Transaction, ..r}
+  needs {Transaction {..r}}
 transaction conn f = transaction! conn f
 
 # --- Query builder ---
